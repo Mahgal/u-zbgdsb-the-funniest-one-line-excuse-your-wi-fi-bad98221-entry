@@ -1,54 +1,75 @@
 #!/usr/bin/env python3
 """The funniest one-line excuse your Wi-Fi router gave.
 
-Draft blamed a generic signal nap. Revised so the router acts on
-purpose: it recognised who was calling and hid behind its own
-firewall, which is both the twist and the router voice.
-Writes entry.txt under MAKEFUN_OUTPUT_DIR (default /output).
-Deterministic, stdlib only, no network.
+The router did not fail; it chose. It recognised who was about
+to connect and hid behind its own firewall \u2014 the twist and the
+router's voice in one line. Writes entry.txt under
+MAKEFUN_OUTPUT_DIR (default /output). Deterministic, standard
+library only, no network.
 """
 import hashlib
 import json
 import os
 import sys
 
-LINE = 'I dropped your call because your mother-in-law was about to connect, and even I keep a firewall for that.'
 LIMIT = 160
 
-
-def entry_line():
-    assert 1 <= len(LINE) <= LIMIT, f"entry is {len(LINE)} chars"
-    assert "\n" not in LINE and LINE == LINE.strip()
-    return LINE
+LINE = (
+    "I dropped your call because your mother-in-law was about to "
+    "connect, and even I keep a firewall for that."
+)
 
 
 def audit(line):
-    return {"chars": len(line), "limit": LIMIT,
-            "headroom": LIMIT - len(line),
-            "digest": hashlib.sha256(line.encode()).hexdigest()[:16],
-            "words": len(line.split()), "is_ascii": line.isascii()}
+    """Structural checks plus a small fingerprint of the line."""
+    checks = {
+        "within_limit": 1 <= len(line) <= LIMIT,
+        "single_line": "\n" not in line and line == line.strip(),
+        "router_confesses": line.startswith("I dropped your call"),
+        "culprit_named_before_punchline": 0 < line.find("mother-in-law") < line.find("firewall"),
+        "firewall_punchline": line.endswith("keep a firewall for that."),
+        "plain_ascii": line.isascii(),
+    }
+    return checks
+
+
+def fingerprint(line):
+    return {
+        "chars": len(line),
+        "limit": LIMIT,
+        "headroom": LIMIT - len(line),
+        "words": len(line.split()),
+        "digest": hashlib.sha256(line.encode("utf-8")).hexdigest()[:16],
+    }
 
 
 def selftest():
-    first, second = entry_line(), entry_line()
-    assert first == second and audit(first) == audit(second)
-    for word in ("dropped your call", "firewall"):
-        assert word in first
-    print(f"selftest ok: {len(first)}/{LIMIT} chars")
-    print(json.dumps(audit(first), indent=2, sort_keys=True))
+    checks = audit(LINE)
+    for name, ok in checks.items():
+        print(f"{'ok' if ok else 'FAIL'} {name}")
+    print(json.dumps(fingerprint(LINE), indent=2, sort_keys=True))
+    # Determinism: same line, same audit, same fingerprint.
+    assert audit(LINE) == checks
+    assert fingerprint(LINE) == fingerprint(LINE)
+    if not all(checks.values()):
+        print("selftest failed")
+        return 1
+    print(f"selftest passed: {len(LINE)}/{LIMIT} chars")
     return 0
 
 
 def main(argv):
     if "--selftest" in argv or "--audit" in argv:
         return selftest()
-    line = entry_line()
-    out = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, "entry.txt")
+    if not all(audit(LINE).values()):
+        print("entry fails audit; refusing to write", file=sys.stderr)
+        return 1
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "entry.txt")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(line + "\n")
-    print(f"wrote {path}: {len(line)}/{LIMIT} chars")
+        fh.write(LINE + "\n")
+    print(f"wrote {path}: {len(LINE)}/{LIMIT} chars")
     return 0
 
 
