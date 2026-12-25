@@ -94,6 +94,9 @@ def audit(line):
         "router_has_judgement": "even I won't route" in line,
         "plain_ascii": line.isascii(),
         "no_double_spaces": "  " not in line,
+        "no_tabs": "\t" not in line,
+        "single_terminal_period": line.endswith(".")
+        and not line.endswith(".."),
     }
 
 
@@ -170,6 +173,13 @@ def selftest():
     # the gate, or the comparison proves nothing.
     assert rows[0][2] == LINE
     assert all(1 <= len(text) <= LIMIT for text, _ in REJECTED)
+    # Drafts must be genuinely distinct alternatives, and the
+    # audit must actually bite on malformed variants -- otherwise
+    # a green selftest would prove nothing.
+    drafts = [text for text, _ in REJECTED]
+    assert len(set(drafts)) == len(drafts) and LINE not in drafts
+    assert not audit(LINE + "\nsecond line")["single_line"]
+    assert not audit(LINE + ".")["single_terminal_period"]
     if not all(checks.values()):
         print("selftest failed")
         return 1
